@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vllm-trace-adapter"
+version = "0.3.0"
+requires-python = ">=3.11"
+description = "External shape-only forward capture for vLLM"
+
+[project.scripts]
+vllm-trace = "vllm_trace.cli:main"
+
+[tool.setuptools.package-data]
+vllm_trace = ["viewer.html"]
