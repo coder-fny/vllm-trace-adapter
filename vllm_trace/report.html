@@ -1,26 +1,69 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Forward 算子流</title>
-<style>*{box-sizing:border-box}body{font:15px/1.6 system-ui;background:#f1f5f9;color:#263553;margin:0}main{max-width:1200px;margin:auto;padding:24px}section{background:white;border-radius:24px;padding:24px;margin:20px 0;box-shadow:0 10px 35px #6a76ad20}select{max-width:100%;padding:8px;border-radius:10px}#frame{display:grid;grid-template-columns:minmax(76px,16%) 1fr}#labels{padding-top:28px}#labels div{height:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#scroll{overflow:auto}svg text{font:12px system-ui;fill:#222c43}pre{white-space:pre-wrap;overflow-wrap:anywhere}.io{display:flex;flex-wrap:wrap;gap:24px}.io div{flex:1;min-width:180px}[hidden]{display:none!important}.chip{display:inline-block;margin:3px;color:#393d80;text-decoration:none;background:#eaecfc;border-radius:12px;padding:3px 9px}#fallback [id^=s]{padding:10px 0;border-top:1px solid #dce3ef}#frame{grid-template-columns:minmax(76px,16%) minmax(0,1fr)}#scroll{min-width:0}svg{display:block}</style>
-<main><h1>Forward 算子流</h1><p id="model"><!--TITLE--></p><div id="fallback"><!--FALLBACK--></div><div id="interactive" hidden><section><button id="prev">← 上一节点</button> <label>节点 <select id="pick"></select></label> <button id="next">下一节点 →</button><div id="frame"><div id="labels"></div><div id="scroll"><svg id="svg"></svg></div></div></section><section><h2 id="op"></h2><div class="io"><div><h3>输入 · 含权重</h3><pre id="ins"></pre></div><div><h3>输出</h3><pre id="outs"></pre></div></div></section></div></main>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Forward 算子流</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#302e42;background:#f6f5fa;font:15px/1.5 system-ui,sans-serif}main{max-width:1500px;margin:auto;padding:clamp(12px,3vw,40px)}h1{margin:0;font-size:30px}#model,small{color:#615f72;overflow-wrap:anywhere}section{background:white;border:1px solid #e1deeb;border-radius:18px;padding:18px;margin:16px 0;box-shadow:0 6px 26px #786d9420}nav,.deps{display:flex;align-items:center;gap:8px;flex-wrap:wrap}button,select{background:white;color:inherit;font:inherit;border:1px solid #cfcbdc;border-radius:8px;padding:5px 9px;max-width:100%}button{cursor:pointer}button:disabled{opacity:.45}#frame{margin-top:16px;display:grid;grid-template-columns:84px minmax(0,1fr);background:#faf9fc;border:1px solid #e4e0ec;border-radius:10px;overflow:hidden}#labels{padding-top:56px;border-right:1px solid #dedbe7}#labels div{height:48px;display:flex;align-items:center;padding-left:8px;font-size:12px}#scroll{overflow:auto}svg{display:block}svg text{font:12px system-ui;fill:#302e42}.event{cursor:pointer}h2{font-size:18px;overflow-wrap:anywhere}h3{font-size:14px}.io{display:grid;grid-template-columns:1fr 1fr;gap:18px}pre{white-space:pre-wrap;overflow-wrap:anywhere}.deps{margin-top:8px}.chip{display:inline-block;margin:3px}#fallback [id^=s]{border-top:1px solid #dedbe7}[hidden]{display:none!important}@media(max-width:620px){.io{grid-template-columns:1fr;gap:0}select{max-width:68vw}}
+</style>
+<main><h1>Forward 算子流</h1><p id="model"><!--TITLE--></p><div id="fallback"><!--FALLBACK--></div><div id="interactive" hidden>
+<section><nav><button id="prev">← 上一个</button><select aria-label="按执行顺序选择算子" id="pick"></select><button id="next">下一个 →</button></nav><div id="frame"><div id="labels"></div><div id="scroll"><svg id="svg" aria-label="按执行顺序排列的算子泳道图"></svg></div></div><small>横轴为执行序号　·　橙色箭头为上游，绿色箭头为下游　·　形状和索引节点已折叠</small></section>
+<section><h2 id="op"></h2><small id="module"></small><div class="io"><div><h3>输入（含权重）</h3><pre id="ins"></pre></div><div><h3>输出</h3><pre id="outs"></pre></div></div><div class="deps" id="up"></div><div class="deps" id="down"></div></section></div></main>
 <script>
 const trace=/*TRACE*/;
-const rows=trace.nodes,$=id=>document.getElementById(id),lanes=[...new Set(rows.map(n=>n.module||'forward'))],svg=$('svg');
-function tag(name,attr,text){const e=document.createElementNS('http://www.w3.org/2000/svg',name);for(const [k,v] of Object.entries(attr))e.setAttribute(k,v);if(text!=null)e.textContent=text;svg.append(e);return e}
-function desc(x){if(!x)return '—';if(Array.isArray(x))return x.map(desc).join(' / ');if(!x.shape)return Object.values(x).map(desc).join(' / ');return '['+x.shape.join(' × ')+'] '+x.dtype+' · storage '+x.storage}
-$('model').textContent=trace.model+' · rank '+trace.rank+' · '+rows.length+' 个算子';
-
-rows.forEach((n,i)=>$('pick').add(new Option((i+1)+' · '+n.op,i)));
-function draw(){const i=+$('pick').value,n=rows[i];if(!n)return;
-const start=Math.floor(i/12)*12,end=Math.min(start+12,rows.length),segment=rows.slice(start,end);
-const localLanes=[...new Set(segment.map(r=>r.module||'forward'))];
-$('labels').replaceChildren(...localLanes.map(l=>{let d=document.createElement('div');d.title=d.textContent=l;return d}));
-svg.replaceChildren();svg.setAttribute('width',segment.length*106);svg.setAttribute('height',28+40*localLanes.length);
-const x=j=>53+106*(j-start),y=j=>48+40*localLanes.indexOf(rows[j].module||'forward');
-function edge(a,b,color){const h=Math.min(y(a),y(b))-19;tag('path',{d:'M'+x(a)+' '+(y(a)-11)+' V'+h+' H'+x(b)+' V'+(y(b)-14),fill:'none',stroke:color});tag('path',{d:'M'+(x(b)-4)+' '+(y(b)-16)+'l4 5 4 -5',fill:color})}
-segment.forEach((r,k)=>{const j=start+k;if(n.deps.includes(r.id))edge(j,i,'#ae845a');if(r.deps.includes(n.id))edge(i,j,'#3e947d')});
-segment.forEach((r,k)=>{const j=start+k;tag('text',{x:x(j),y:19,'text-anchor':'middle'},j+1);const rect=tag('rect',{x:x(j)-47,y:y(j)-11,width:94,height:22,rx:11,fill:j===i?'#aaa9fa':'#dbe8f2'});const label=tag('text',{x:x(j),y:y(j)+4,'text-anchor':'middle'},r.op.split('.')[1]?.slice(0,13)||r.op);rect.onclick=label.onclick=()=>{$('pick').value=j;refresh()}});
-$('op').textContent=(i+1)+' · '+n.op;$('ins').textContent=n.inputs.map(a=>{const w=n.weights.filter(w=>w.operand===a.id);return a.id+'  '+desc(a.tensor)+(w.length?'　权重 '+w.map(v=>v.name+' ['+v.storage.shape.join(' × ')+']').join(', '):'')}).join('\n');
-$('outs').textContent=[desc(n.output),...n.writes.map(v=>'写入 '+v)].join('\n');$('scroll').scrollLeft=x(i)-$('scroll').clientWidth/2}
-function refresh(){draw();$('prev').disabled=$('pick').selectedIndex<=0;$('next').disabled=$('pick').selectedIndex>=rows.length-1}
-$('prev').onclick=()=>{$('pick').selectedIndex--;refresh()};$('next').onclick=()=>{$('pick').selectedIndex++;refresh()};
-$('pick').onchange=refresh;if(rows.length){refresh();$('interactive').hidden=false;$('fallback').hidden=true;refresh()}
+const $=id=>document.getElementById(id),svg=$('svg');
+const names=['嵌入','归一化','矩阵乘','Attention','位置 / KV','激活 / 逐元','通信','其他'];
+const colors=['#c4d8ef','#e9d49e','#b6d6ee','#f0bdab','#b6dec9','#d4c5e9','#efc2db','#d7dbe4'];
+const hiddenOps=new Set('alias detach view _unsafe_view view_as reshape t transpose permute flatten squeeze unsqueeze slice select expand as_strided split split_with_sizes unbind index getitem device size sym_size'.split(' '));
+function short(n){return n.op.split('.')[1]||n.op}
+function lane(n){const op=short(n),m=n.module||'';
+ if(/attention/.test(op))return 3;
+ if(/embedding/.test(op))return 0;
+ if(/matmul|(^|_)mm$|^bmm$|^addmm$|linear/.test(op))return 2;
+ if(/norm/i.test(op+' '+m))return 1;
+ if(/rotary|cache/i.test(op+' '+m))return 4;
+ if(/all_?reduce|all_?gather|all_to_all|reduce_scatter/.test(op))return 6;
+ if(/^(add|sub|mul|silu|gelu|neg|pow|rsqrt|mean)$/.test(op))return 5;
+ return 7}
+function group(n){const m=n.module||'forward',match=m.match(/(?:^|\.)(?:layers|blocks|h)\.(\d+)(?:\.|$)/);return match?'第 '+match[1]+' 层':m}
+function desc(v){if(v==null)return '—';if(Array.isArray(v))return v.map(desc).join(' / ');if(typeof v!=='object')return String(v);if(v.shape)return '['+v.shape.join(' × ')+'] '+v.dtype;return Object.values(v).map(desc).join(' / ')||'—'}
+const rows=[],source=new Map(),up=[],down=[];
+for(const node of trace.nodes){
+ const parents=new Set();
+ for(const dep of node.deps)for(const i of source.get(dep)||[])parents.add(i);
+ if(hiddenOps.has(short(node))){source.set(node.id,parents);continue}
+ const i=rows.length;rows.push(node);up.push([...parents]);down.push([]);
+ for(const p of parents)down[p].push(i);
+ source.set(node.id,[i]);
+}
+const lanes=names.map((_,i)=>i).filter(i=>rows.some(r=>lane(r)===i));
+function tag(parent,name,attrs,text){const el=document.createElementNS('http://www.w3.org/2000/svg',name);for(const [key,value] of Object.entries(attrs))el.setAttribute(key,value);if(text!=null)el.textContent=text;parent.append(el);return el}
+const step=116,x=i=>step*(i+.5),y=i=>80+48*lanes.indexOf(lane(rows[i]));
+const nodes=[];let selected=-1,edges;
+function init(){
+ for(const l of lanes){const d=document.createElement('div');d.textContent=names[l];$('labels').append(d)}
+ const width=step*rows.length,height=56+48*lanes.length;svg.setAttribute('width',width);svg.setAttribute('height',height);
+ for(let j=0;j<lanes.length;j++)tag(svg,'line',{x1:0,x2:width,y1:56+j*48,y2:56+j*48,stroke:'#e2dfeb'});
+ const defs=tag(svg,'defs',{});for(const [key,c] of [['up','#b76a36'],['down','#278572']]){
+ const m=tag(defs,'marker',{id:'arrow-'+key,markerWidth:6,markerHeight:6,refX:6,refY:3,orient:'auto'});tag(m,'path',{d:'M0 0 L6 3 L0 6Z',fill:c})}
+ edges=tag(svg,'g',{'pointer-events':'none'});
+ rows.forEach((r,i)=>{
+ const label=/attention/.test(short(r))?'attention':short(r);
+ if(!i||group(r)!==group(rows[i-1])){tag(svg,'line',{x1:i*step,x2:i*step,y1:0,y2:height,stroke:'#a6a0b7','stroke-dasharray':'4 3'});const title=group(r);tag(svg,'text',{x:i*step+7,y:18},title.length>15?title.slice(0,14)+'…':title)}
+ tag(svg,'text',{x:x(i),y:44,'text-anchor':'middle'},i+1);
+ const g=tag(svg,'g',{class:'event',role:'button',tabindex:0});tag(g,'title',{},r.op+' · '+r.module);
+ nodes.push(tag(g,'rect',{x:x(i)-50,y:y(i)-12,width:100,height:24,rx:7,fill:colors[lane(r)]}));
+ tag(g,'text',{x:x(i),y:y(i)+4,'text-anchor':'middle'},label.length>14?label.slice(0,13)+'…':label);
+ g.onclick=()=>select(i);g.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();select(i)}};
+ $('pick').add(new Option((i+1)+' · '+r.op,i))
+ })
+}
+function edge(a,b,k){const top=Math.min(y(a),y(b))-20;
+ tag(edges,'path',{d:'M '+x(a)+' '+(y(a)-12)+' Q '+x(a)+' '+top+' '+(x(a)+8)+' '+top+' H '+(x(b)-8)+' Q '+x(b)+' '+top+' '+x(b)+' '+(y(b)-13),fill:'none',stroke:k==='up'?'#b76a36':'#278572','stroke-width':2,'marker-end':'url(#arrow-'+k+')'})}
+function links(id,title,indices){const box=$(id);box.replaceChildren(title+'　');for(const j of indices){const b=document.createElement('button');b.textContent=(j+1)+' · '+short(rows[j]);b.onclick=()=>select(j);box.append(b)}if(!indices.length)box.append('—')}
+function select(i){const n=rows[i];if(!n)return;if(selected>=0)nodes[selected].removeAttribute('stroke');selected=i;nodes[i].setAttribute('stroke','#484058');nodes[i].setAttribute('stroke-width',3);
+ edges.replaceChildren();up[i].forEach(a=>edge(a,i,'up'));down[i].forEach(b=>edge(i,b,'down'));
+ $('pick').value=i;$('op').textContent=(i+1)+' · '+n.op;$('module').textContent=n.module||'forward';
+ $('ins').textContent=n.inputs.map(a=>[a.id+'　'+desc(a.tensor),...n.weights.filter(w=>w.operand===a.id).map(w=>'  权重 '+w.name+'　'+desc(w.storage))].join('\n')).join('\n');
+ $('outs').textContent=[desc(n.output),...n.writes.map(v=>'写入 '+v)].join('\n');
+ links('up','上游',up[i]);links('down','下游',down[i]);$('prev').disabled=i===0;$('next').disabled=i===rows.length-1;
+ const sc=$('scroll');if(x(i)-52<sc.scrollLeft||x(i)+52>sc.scrollLeft+sc.clientWidth)sc.scrollLeft=x(i)-sc.clientWidth/2}
+$('prev').onclick=()=>select(selected-1);$('next').onclick=()=>select(selected+1);$('pick').onchange=()=>select(+$('pick').value);
+if(rows.length){init();$('interactive').hidden=false;select(0);$('fallback').hidden=true}
 </script></html>
