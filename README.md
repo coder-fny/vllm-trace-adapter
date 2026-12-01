@@ -1,5 +1,7 @@
 # vLLM 外置 forward 抓图适配器
 
+Ascend 用户使用 `vllm-trace wrap`。沿用能正常运行原生 `vllm serve` 的环境；issue #2 所用的 0.32.0 插件镜像需要显式设置 `VLLM_VERSION=0.32.0`。不同镜像应使用各自匹配的值。W8A8 模型沿用插件注册的量化方法，通用 `--shape-fp8-linear` 仅用于 FP8。逻辑模式在解析模型类之前调用插件的 worker 补丁入口。GLM5Next SFA 完整链路仍需 NPU 实机复测。
+
 ## 单 rank 抓图（0.3.0）
 
 ```bash
