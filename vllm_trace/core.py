@@ -75,7 +75,7 @@ class Recorder(TorchDispatchMode):
 
 def capture(model,args,kwargs):
     stack=[];hooks=[]
-    with torch.no_grad(),FakeTensorMode(allow_fallback_kernels=False) as mode:
+    with torch.no_grad(),FakeTensorMode(allow_fallback_kernels=False, allow_non_fake_inputs=True) as mode:
         fake=lambda t: mode.from_tensor(t) if isinstance(t,torch.Tensor) else t
         args,kwargs=tree_map(fake,(args,kwargs))
         state={k:fake(v) for k,v in [*model.named_parameters(remove_duplicate=False),

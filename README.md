@@ -15,6 +15,7 @@ vllm-trace wrap --output ./trace-02 --module MyNetwork -- python infer.py --conf
 
 - trace.json 记录 dispatcher 算子、模块、张量输入与输出、权重名称及存储形状、dtype、stride、storage ID、offset、按 schema 声明的写入以及依赖。共享 storage 的读写按保守顺序建边。自定义算子内部未声明的读写不可见。
 - forward.html 是由本次 trace 生成的离线泳道图。选择算子可查看输入（含权重）、输出和依赖箭头。
+- trace_view.json 使用 Chrome Trace Event 格式，可在 Perfetto 中打开。模块映射为轨道，算子按调用序号等宽排列，flow 表示采集器记录的依赖。横轴是逻辑顺序，不能用于计算耗时、等待或设备利用率。后端将权重预打包为不透明句柄时，图中只能显示 dispatcher 可见的参数。
 - error.json 保存目标调用抓取失败时的类型与堆栈。文件不会记录输入张量的数值。
 
 ## 执行边界
