@@ -61,7 +61,7 @@ function select(i){const n=rows[i];if(!n)return;if(selected>=0)nodes[selected].r
  edges.replaceChildren();up[i].forEach(a=>edge(a,i,'up'));down[i].forEach(b=>edge(i,b,'down'));
  $('pick').value=i;$('op').textContent=(i+1)+' · '+n.op;$('module').textContent=n.module||'forward';
  $('ins').textContent=n.inputs.map(a=>[a.id+'　'+desc(a.tensor),...n.weights.filter(w=>w.operand===a.id).map(w=>'  权重 '+w.name+'　'+desc(w.storage))].join('\n')).join('\n');
- $('outs').textContent=[desc(n.output),...n.writes.map(v=>'写入 '+v)].join('\n');
+ $('outs').textContent=[desc(n.output),...n.writes.map(v=>'写入 '+v+'　'+desc(n.inputs.find(a=>a.id===v)?.tensor))].join('\n');
  links('up','上游',up[i]);links('down','下游',down[i]);$('prev').disabled=i===0;$('next').disabled=i===rows.length-1;
  const sc=$('scroll');if(x(i)-52<sc.scrollLeft||x(i)+52>sc.scrollLeft+sc.clientWidth)sc.scrollLeft=x(i)-sc.clientWidth/2}
 $('prev').onclick=()=>select(selected-1);$('next').onclick=()=>select(selected+1);$('pick').onchange=()=>select(+$('pick').value);
