@@ -84,8 +84,16 @@ def capture(model,args,kwargs):
         rec=Recorder(names,stack)
         for k,_ in model.named_parameters(remove_duplicate=False):
             t=state[k];names[rec.storage(t)].append((k,spec(t)))
-        for key,module in model.named_modules():
-            def enter(m,a,name=key): stack.append(name)
+        # A shared module can run under several parents (e.g. vLLM's cached RoPE).
+        # Resolve its registered path relative to the active caller on each call.
+        paths = defaultdict(dict)
+        for path, module in model.named_modules(remove_duplicate=False):
+            parent, _, _child = path.rpartition(".")
+            paths[module].setdefault(parent, path)
+        for module, by_parent in paths.items():
+            default_path = next(iter(by_parent.values()))
+            def enter(m, a, aliases=by_parent, default=default_path):
+                stack.append(aliases.get(stack[-1] if stack else "", default))
             def leave(m,a,result): stack.pop()
             hooks.append(module.register_forward_pre_hook(enter))
             hooks.append(module.register_forward_hook(leave,always_call=True))
