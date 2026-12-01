@@ -44,6 +44,11 @@ def run(request, rank, state, *, config=None, local_rank=None):
             enforce_eager=True,enable_prefix_caching=False).create_engine_config()
     architectures = config.model_config.hf_config.architectures
     if device == "npu":
+        if not request.get("all_ranks", False):
+            # Logical mode skips NPUWorker.__init__, which normally installs
+            # worker-side patches separately from the global platform patches.
+            from vllm_ascend.utils import adapt_patch
+            adapt_patch()
         from vllm.model_executor.model_loader.utils import get_model_architecture
         Model, _ = get_model_architecture(config.model_config)
     elif "Glm5NextForConditionalGeneration" in architectures or "Glm5NextForCausalLM" in architectures:

@@ -62,7 +62,9 @@ def topology(tp, rank):
     with ExitStack() as stack:
         for name in ("_WORLD","_INNER_DP_WORLD","_TP","_ETP"):
             stack.enter_context(patch.object(parallel_state,name,group))
-        for name in ("_PP","_PP_SINGLE_STAGE","_DP","_DCP","_PCP"):
+        for name in ("_PP","_DP","_DCP","_PCP"):
             stack.enter_context(patch.object(parallel_state,name,singleton))
+        if hasattr(parallel_state, "_PP_SINGLE_STAGE"):
+            stack.enter_context(patch.object(parallel_state,"_PP_SINGLE_STAGE",singleton))
         stack.enter_context(patch.object(parallel_state,"_NODE_COUNT",1))
         yield

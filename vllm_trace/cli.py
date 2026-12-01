@@ -20,6 +20,7 @@ def main(argv=None):
         return wrap(argv[1:])
     parser = argparse.ArgumentParser(prog="vllm-trace")
     sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("wrap", help="Capture a vllm serve command (use this entry point on Ascend)")
     capture = sub.add_parser("capture")
     capture.add_argument("--model", required=True)
     capture.add_argument("--revision")
