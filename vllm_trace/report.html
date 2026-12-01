@@ -1,0 +1,21 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Forward 算子流</title>
+<style>*{box-sizing:border-box}body{font:15px/1.6 system-ui;background:#f1f5f9;color:#263553;margin:0}main{max-width:1200px;margin:auto;padding:24px}section{background:white;border-radius:24px;padding:24px;margin:20px 0;box-shadow:0 10px 35px #6a76ad20}select{max-width:100%;padding:8px;border-radius:10px}#frame{display:grid;grid-template-columns:minmax(76px,16%) 1fr}#labels{padding-top:28px}#labels div{height:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#scroll{overflow:auto}svg text{font:12px system-ui;fill:#222c43}pre{white-space:pre-wrap;overflow-wrap:anywhere}.io{display:flex;flex-wrap:wrap;gap:24px}.io div{flex:1;min-width:180px}</style>
+<main><h1>Forward 算子流</h1><p id="model"></p><section><label>节点 <select id="pick"></select></label><div id="frame"><div id="labels"></div><div id="scroll"><svg id="svg"></svg></div></div></section><section><h2 id="op"></h2><div class="io"><div><h3>输入 · 含权重</h3><pre id="ins"></pre></div><div><h3>输出</h3><pre id="outs"></pre></div></div></section></main>
+<script>
+const trace=/*TRACE*/;
+const rows=trace.nodes,$=id=>document.getElementById(id),lanes=[...new Set(rows.map(n=>n.module||'forward'))],svg=$('svg');
+function tag(name,attr,text){const e=document.createElementNS('http://www.w3.org/2000/svg',name);for(const [k,v] of Object.entries(attr))e.setAttribute(k,v);if(text!=null)e.textContent=text;svg.append(e);return e}
+function desc(x){if(!x)return '—';if(Array.isArray(x))return x.map(desc).join(' / ');if(!x.shape)return Object.values(x).map(desc).join(' / ');return '['+x.shape.join(' × ')+'] '+x.dtype+' · storage '+x.storage}
+$('model').textContent=trace.model+' · rank '+trace.rank+' · 假张量调用顺序';
+lanes.forEach(l=>{let d=document.createElement('div');d.title=d.textContent=l;$('labels').append(d)});
+rows.forEach((n,i)=>$('pick').add(new Option((i+1)+' · '+n.op,i)));
+function draw(){const i=+$('pick').value,n=rows[i];if(!n)return;
+svg.replaceChildren();svg.setAttribute('width',rows.length*106);svg.setAttribute('height',28+40*lanes.length);
+const x=j=>53+106*j,y=j=>48+40*lanes.indexOf(rows[j].module||'forward');
+function edge(a,b,color){const h=Math.min(y(a),y(b))-19;tag('path',{d:'M'+x(a)+' '+(y(a)-11)+' V'+h+' H'+x(b)+' V'+(y(b)-14),fill:'none',stroke:color});tag('path',{d:'M'+(x(b)-4)+' '+(y(b)-16)+'l4 5 4 -5',fill:color})}
+rows.forEach((r,j)=>{if(n.deps.includes(r.id))edge(j,i,'#ae845a');if(r.deps.includes(n.id))edge(i,j,'#3e947d')});
+rows.forEach((r,j)=>{tag('text',{x:x(j),y:19,'text-anchor':'middle'},j+1);const rect=tag('rect',{x:x(j)-47,y:y(j)-11,width:94,height:22,rx:11,fill:j===i?'#aaa9fa':'#dbe8f2'});const label=tag('text',{x:x(j),y:y(j)+4,'text-anchor':'middle'},r.op.split('.')[1]?.slice(0,13)||r.op);rect.onclick=label.onclick=()=>{$('pick').value=j;draw()}});
+$('op').textContent=(i+1)+' · '+n.op;$('ins').textContent=n.inputs.map(a=>{const w=n.weights.filter(w=>w.operand===a.id);return a.id+'  '+desc(a.tensor)+(w.length?'　权重 '+w.map(v=>v.name+' ['+v.storage.shape.join(' × ')+']').join(', '):'')}).join('\n');
+$('outs').textContent=[desc(n.output),...n.writes.map(v=>'写入 '+v)].join('\n');$('scroll').scrollLeft=x(i)-$('scroll').clientWidth/2}
+$('pick').onchange=draw;draw()
+</script></html>

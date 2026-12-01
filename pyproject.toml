@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vllm-trace-adapter"
-version = "0.3.0"
+version = "0.4.0"
 requires-python = ">=3.11"
-description = "External shape-only forward capture for vLLM"
+description = "Capture the first matching PyTorch forward from an existing command"
 
 [project.scripts]
-vllm-trace = "vllm_trace.cli:main"
+vllm-trace = "vllm_trace.launch:main"
 
 [tool.setuptools.package-data]
-vllm_trace = ["viewer.html"]
+vllm_trace = ["report.html"]
